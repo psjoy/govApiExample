@@ -1,0 +1,21 @@
+# DB (스크래핑 결과 - 용량 크고 재생성 가능)
+data.db
+data.db-shm
+data.db-wal
+probe.html
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store

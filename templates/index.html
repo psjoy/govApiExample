@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>공공데이터 활용사례 뷰어</title>
+<style>
+/* ── 리셋 & 변수 ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f4f6f9;
+  --surface: #fff;
+  --border: #e2e8f0;
+  --primary: #1a56db;
+  --primary-hover: #1e429f;
+  --text: #1a202c;
+  --text-muted: #718096;
+  --radius: 10px;
+  --shadow: 0 2px 8px rgba(0,0,0,.08);
+  --shadow-hover: 0 6px 20px rgba(0,0,0,.14);
+}
+
+body {
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* ── 헤더 ── */
+.header {
+  background: var(--primary);
+  color: #fff;
+  padding: 0 24px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,.2);
+}
+.header h1 { font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.header h1 span { font-weight: 400; opacity: .8; font-size: .85rem; margin-left: 6px; }
+
+.search-box {
+  flex: 1;
+  max-width: 480px;
+  position: relative;
+}
+.search-box input {
+  width: 100%;
+  padding: 8px 40px 8px 14px;
+  border: none;
+  border-radius: 6px;
+  font-size: .9rem;
+  outline: none;
+  background: rgba(255,255,255,.15);
+  color: #fff;
+}
+.search-box input::placeholder { color: rgba(255,255,255,.6); }
+.search-box input:focus { background: rgba(255,255,255,.25); }
+.search-box .btn-clear {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; color: rgba(255,255,255,.7); cursor: pointer;
+  font-size: 1.1rem; line-height: 1;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* ── 필터 바 ── */
+.toolbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.stats { font-size: .85rem; color: var(--text-muted); white-space: nowrap; }
+.stats strong { color: var(--primary); font-size: 1rem; }
+
+.category-scroll {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  flex: 1;
+  scrollbar-width: none;
+}
+.category-scroll::-webkit-scrollbar { display: none; }
+
+.chip {
+  padding: 4px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: .8rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all .15s;
+  color: var(--text-muted);
+}
+.chip:hover { border-color: var(--primary); color: var(--primary); }
+.chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+.sort-select {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: .82rem;
+  background: var(--surface);
+  cursor: pointer;
+  color: var(--text);
+  outline: none;
+}
+
+/* ── 그리드 ── */
+.grid-wrap {
+  padding: 20px 24px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 18px;
+}
+
+/* ── 카드 ── */
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform .18s, box-shadow .18s;
+  display: flex;
+  flex-direction: column;
+}
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
+}
+.card-thumb {
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  background: #eef2f7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: .75rem;
+}
+.card-thumb img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.card-thumb.no-img {
+  background: linear-gradient(135deg, #e8f0fe 0%, #c7d2fe 100%);
+}
+.card-body { padding: 14px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.card-meta {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: .72rem;
+  font-weight: 600;
+  background: #eff6ff;
+  color: #1e40af;
+}
+.badge.type { background: #f0fdf4; color: #166534; }
+.card-title {
+  font-size: .92rem;
+  font-weight: 700;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-summary {
+  font-size: .8rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+.card-date {
+  font-size: .73rem;
+  color: var(--text-muted);
+  margin-top: auto;
+}
+
+/* ── 로딩/비어있음 ── */
+.loading-indicator {
+  grid-column: 1/-1;
+  text-align: center;
+  padding: 40px;
+  color: var(--text-muted);
+}
+.spinner {
+  display: inline-block;
+  width: 28px; height: 28px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.empty-state {
+  grid-column: 1/-1;
+  text-align: center;
+  padding: 80px 20px;
+  color: var(--text-muted);
+}
+.empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+.empty-state p { font-size: 1rem; }
+
+.load-more-btn {
+  display: block;
+  margin: 24px auto;
+  padding: 12px 40px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: .9rem;
+  color: var(--text);
+  cursor: pointer;
+  transition: all .15s;
+}
+.load-more-btn:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+.load-more-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ── 모달 ── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.55);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+
+.modal {
+  background: var(--surface);
+  border-radius: 14px;
+  width: 100%;
+  max-width: 900px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  transform: translateY(20px);
+  transition: transform .2s;
+  overflow: hidden;
+}
+.modal-overlay.open .modal { transform: translateY(0); }
+
+.modal-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.modal-thumb {
+  width: 100px; height: 70px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #eef2f7;
+  flex-shrink: 0;
+}
+.modal-thumb.no-img {
+  background: linear-gradient(135deg, #e8f0fe 0%, #c7d2fe 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: .7rem;
+}
+.modal-title-area { flex: 1; min-width: 0; }
+.modal-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.modal-title { font-size: 1.1rem; font-weight: 700; line-height: 1.4; }
+.modal-date { font-size: .78rem; color: var(--text-muted); margin-top: 4px; }
+.modal-close {
+  background: none; border: none; cursor: pointer;
+  font-size: 1.4rem; color: var(--text-muted); line-height: 1;
+  padding: 4px; margin-left: auto; flex-shrink: 0;
+}
+.modal-close:hover { color: var(--text); }
+
+.modal-body {
+  overflow-y: auto;
+  padding: 20px 24px;
+  flex: 1;
+}
+
+/* 상세 이미지 갤러리 */
+.detail-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.detail-images img {
+  width: 100%; border-radius: 6px;
+  border: 1px solid var(--border);
+  cursor: zoom-in;
+  transition: transform .15s;
+}
+.detail-images img:hover { transform: scale(1.02); }
+
+/* 상세 HTML 컨텐츠 */
+.detail-content {
+  font-size: .88rem;
+  line-height: 1.7;
+  color: var(--text);
+  word-break: break-word;
+}
+.detail-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  margin: 8px 0;
+}
+.detail-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: .83rem;
+}
+.detail-content td, .detail-content th {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+}
+.detail-content th { background: var(--bg); font-weight: 600; }
+
+.detail-text-fallback {
+  font-size: .88rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  color: var(--text);
+}
+
+/* 로딩 skeleton */
+.skeleton {
+  background: linear-gradient(90deg, #f0f4f8 25%, #e2e8f0 50%, #f0f4f8 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+  border-radius: 4px;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* 이미지 라이트박스 */
+.lightbox-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.9);
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+}
+.lightbox-overlay.open { opacity: 1; pointer-events: all; cursor: zoom-out; }
+.lightbox-overlay img { max-width: 95vw; max-height: 95vh; border-radius: 4px; }
+
+/* ── 반응형 ── */
+@media (max-width: 640px) {
+  .header h1 span { display: none; }
+  .toolbar { padding: 8px 12px; }
+  .grid-wrap { padding: 12px; }
+  .card-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .modal-thumb { display: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- 헤더 -->
+<header class="header">
+  <h1>공공데이터 활용사례 <span id="total-badge"></span></h1>
+  <div class="search-box">
+    <input type="text" id="search-input" placeholder="제목, 설명 검색..." autocomplete="off">
+    <button class="btn-clear" id="btn-clear-search" title="지우기">×</button>
+  </div>
+  <div class="header-right">
+    <select class="sort-select" id="sort-select">
+      <option value="reg_date">최신순</option>
+      <option value="reg_date_asc">오래된순</option>
+      <option value="title">제목순</option>
+    </select>
+  </div>
+</header>
+
+<!-- 필터 바 -->
+<div class="toolbar">
+  <div class="stats">
+    <strong id="filtered-count">-</strong>건
+    <span id="search-label"></span>
+  </div>
+  <div class="category-scroll" id="category-chips">
+    <button class="chip active" data-cat="">전체</button>
+  </div>
+</div>
+
+<!-- 그리드 -->
+<div class="grid-wrap">
+  <div class="card-grid" id="card-grid">
+    <div class="loading-indicator"><div class="spinner"></div></div>
+  </div>
+  <button class="load-more-btn" id="load-more-btn" style="display:none">더 보기</button>
+</div>
+
+<!-- 상세 모달 -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div id="modal-thumb-wrap">
+        <div class="modal-thumb no-img" id="modal-thumb">이미지 없음</div>
+      </div>
+      <div class="modal-title-area">
+        <div class="modal-meta" id="modal-meta"></div>
+        <div class="modal-title" id="modal-title"></div>
+        <div class="modal-date" id="modal-date"></div>
+      </div>
+      <button class="modal-close" id="modal-close">×</button>
+    </div>
+    <div class="modal-body" id="modal-body">
+      <div class="loading-indicator"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 이미지 라이트박스 -->
+<div class="lightbox-overlay" id="lightbox">
+  <img id="lightbox-img" src="" alt="">
+</div>
+
+<script>
+// ── 상태 ──
+const state = {
+  q: '',
+  category: '',
+  sort: 'reg_date',
+  order: 'desc',
+  page: 1,
+  totalPages: 1,
+  loading: false,
+};
+
+let searchTimer = null;
+
+// ── DOM ──
+const grid = document.getElementById('card-grid');
+const loadMoreBtn = document.getElementById('load-more-btn');
+const searchInput = document.getElementById('search-input');
+const filteredCount = document.getElementById('filtered-count');
+const totalBadge = document.getElementById('total-badge');
+const searchLabel = document.getElementById('search-label');
+const categoryChips = document.getElementById('category-chips');
+const sortSelect = document.getElementById('sort-select');
+const modalOverlay = document.getElementById('modal-overlay');
+const modalTitle = document.getElementById('modal-title');
+const modalMeta = document.getElementById('modal-meta');
+const modalDate = document.getElementById('modal-date');
+const modalThumb = document.getElementById('modal-thumb');
+const modalBody = document.getElementById('modal-body');
+const lightbox = document.getElementById('lightbox');
+const lightboxImg = document.getElementById('lightbox-img');
+
+// ── 초기화 ──
+async function init() {
+  const [statsRes, catsRes] = await Promise.all([
+    fetch('/api/stats').then(r => r.json()),
+    fetch('/api/categories').then(r => r.json()),
+  ]);
+
+  totalBadge.textContent = `(총 ${statsRes.total.toLocaleString()}건)`;
+
+  // 카테고리 칩
+  catsRes.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'chip';
+    btn.dataset.cat = cat.category;
+    btn.textContent = `${cat.category} (${cat.cnt})`;
+    categoryChips.appendChild(btn);
+  });
+
+  loadCards(true);
+}
+
+// ── 카드 로딩 ──
+async function loadCards(reset = false) {
+  if (state.loading) return;
+  state.loading = true;
+
+  if (reset) {
+    state.page = 1;
+    grid.innerHTML = '<div class="loading-indicator"><div class="spinner"></div></div>';
+    loadMoreBtn.style.display = 'none';
+  } else {
+    loadMoreBtn.disabled = true;
+    loadMoreBtn.textContent = '로딩 중...';
+  }
+
+  const params = new URLSearchParams({
+    q: state.q,
+    category: state.category,
+    sort: state.sort,
+    order: state.order,
+    page: state.page,
+    limit: 24,
+  });
+
+  try {
+    const data = await fetch(`/api/cases?${params}`).then(r => r.json());
+
+    if (reset) grid.innerHTML = '';
+
+    filteredCount.textContent = data.total.toLocaleString();
+    searchLabel.textContent = state.q ? `"${state.q}" 검색 결과` : '';
+    state.totalPages = data.pages;
+
+    if (data.items.length === 0 && reset) {
+      grid.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">🔍</div>
+          <p>검색 결과가 없습니다.</p>
+        </div>`;
+    } else {
+      data.items.forEach(item => grid.appendChild(makeCard(item)));
+    }
+
+    if (state.page < state.totalPages) {
+      loadMoreBtn.style.display = 'block';
+      loadMoreBtn.disabled = false;
+      loadMoreBtn.textContent = `더 보기 (${state.page * 24} / ${data.total.toLocaleString()})`;
+    } else {
+      loadMoreBtn.style.display = 'none';
+    }
+  } catch (e) {
+    console.error(e);
+    if (reset) grid.innerHTML = '<div class="empty-state"><p>데이터 로딩 실패. 서버를 확인해주세요.</p></div>';
+  }
+
+  state.loading = false;
+}
+
+// ── 카드 생성 ──
+function makeCard(item) {
+  const div = document.createElement('div');
+  div.className = 'card';
+  div.dataset.sn = item.sn;
+
+  const thumbHtml = item.thumb
+    ? `<div class="card-thumb"><img src="${item.thumb}" alt="" loading="lazy" onerror="this.parentElement.classList.add('no-img');this.remove()"></div>`
+    : `<div class="card-thumb no-img">이미지 없음</div>`;
+
+  div.innerHTML = `
+    ${thumbHtml}
+    <div class="card-body">
+      <div class="card-meta">
+        ${item.category ? `<span class="badge">${escHtml(item.category)}</span>` : ''}
+        ${item.svc_type ? `<span class="badge type">${escHtml(item.svc_type)}</span>` : ''}
+      </div>
+      <div class="card-title">${escHtml(item.title || '(제목 없음)')}</div>
+      <div class="card-summary">${escHtml(item.summary || '')}</div>
+      <div class="card-date">${item.reg_date || ''}</div>
+    </div>`;
+
+  div.addEventListener('click', () => openModal(item.sn));
+  return div;
+}
+
+// ── 모달 ──
+async function openModal(sn) {
+  modalOverlay.classList.add('open');
+  modalTitle.textContent = '로딩 중...';
+  modalMeta.innerHTML = '';
+  modalDate.textContent = '';
+  modalThumb.innerHTML = '';
+  modalThumb.className = 'modal-thumb no-img';
+  modalThumb.textContent = '이미지 없음';
+  modalBody.innerHTML = '<div class="loading-indicator"><div class="spinner"></div></div>';
+  document.body.style.overflow = 'hidden';
+
+  try {
+    const data = await fetch(`/api/case/${sn}`).then(r => r.json());
+
+    modalTitle.textContent = data.title || '(제목 없음)';
+    modalDate.textContent = data.reg_date || '';
+
+    modalMeta.innerHTML = [
+      data.category ? `<span class="badge">${escHtml(data.category)}</span>` : '',
+      data.svc_type ? `<span class="badge type">${escHtml(data.svc_type)}</span>` : '',
+      data.scraped ? '' : '<span class="badge" style="background:#fff7ed;color:#c2410c">상세 미수집</span>',
+    ].join('');
+
+    if (data.thumb) {
+      const img = document.createElement('img');
+      img.className = 'modal-thumb';
+      img.src = data.thumb;
+      img.alt = '';
+      img.onerror = () => {
+        img.className = 'modal-thumb no-img';
+        img.textContent = '이미지 없음';
+      };
+      modalThumb.replaceWith(img);
+    }
+
+    // 본문
+    let bodyHtml = '';
+
+    // 상세 이미지
+    if (data.images && data.images.length > 0) {
+      bodyHtml += `<div class="detail-images">
+        ${data.images.map(url =>
+          `<img src="${url}" alt="" loading="lazy" onclick="openLightbox('${url}')">`
+        ).join('')}
+      </div>`;
+    }
+
+    if (data.detail_html) {
+      bodyHtml += `<div class="detail-content">${data.detail_html}</div>`;
+    } else if (data.detail_text) {
+      bodyHtml += `<div class="detail-text-fallback">${escHtml(data.detail_text)}</div>`;
+    } else if (data.summary) {
+      bodyHtml += `<div class="detail-text-fallback">${escHtml(data.summary)}</div>`;
+    } else {
+      bodyHtml += '<p style="color:#718096">상세 내용이 아직 수집되지 않았습니다.<br>scraper.py를 실행하여 상세 정보를 수집하세요.</p>';
+    }
+
+    modalBody.innerHTML = bodyHtml;
+
+    // 내부 이미지 클릭 → 라이트박스
+    modalBody.querySelectorAll('.detail-content img').forEach(img => {
+      img.style.cursor = 'zoom-in';
+      img.addEventListener('click', () => openLightbox(img.src));
+    });
+
+  } catch (e) {
+    modalBody.innerHTML = '<p style="color:red">데이터 로딩 실패</p>';
+  }
+}
+
+function closeModal() {
+  modalOverlay.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function openLightbox(url) {
+  lightboxImg.src = url;
+  lightbox.classList.add('open');
+}
+
+function closeLightbox() {
+  lightbox.classList.remove('open');
+  lightboxImg.src = '';
+}
+
+// ── 이벤트 ──
+document.getElementById('modal-close').addEventListener('click', closeModal);
+modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) closeModal(); });
+
+lightbox.addEventListener('click', closeLightbox);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closeLightbox(); }
+});
+
+searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    state.q = searchInput.value.trim();
+    state.page = 1;
+    loadCards(true);
+  }, 350);
+});
+
+document.getElementById('btn-clear-search').addEventListener('click', () => {
+  searchInput.value = '';
+  state.q = '';
+  loadCards(true);
+});
+
+categoryChips.addEventListener('click', e => {
+  const btn = e.target.closest('.chip');
+  if (!btn) return;
+  categoryChips.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  state.category = btn.dataset.cat;
+  loadCards(true);
+});
+
+sortSelect.addEventListener('change', () => {
+  const val = sortSelect.value;
+  if (val === 'reg_date_asc') {
+    state.sort = 'reg_date'; state.order = 'asc';
+  } else if (val === 'title') {
+    state.sort = 'title'; state.order = 'asc';
+  } else {
+    state.sort = 'reg_date'; state.order = 'desc';
+  }
+  loadCards(true);
+});
+
+loadMoreBtn.addEventListener('click', () => {
+  state.page++;
+  loadCards(false);
+});
+
+// ── 유틸 ──
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// 시작
+init();
+</script>
+</body>
+</html>
