@@ -26,7 +26,7 @@ from datetime import datetime
 BASE = "https://www.data.go.kr"
 LIST_URL = BASE + "/tcs/puc/selectPublicUseCaseListView.do"
 VIEW_URL = BASE + "/tcs/puc/selectPublicUseCaseView.do"
-DB_PATH = os.path.join(os.path.dirname(__file__), "data.db")
+DB_PATH = os.path.join(os.path.dirname(__file__), "data", "data.db")
 ITEMS_PER_PAGE = 8
 DELAY = 0.4  # 요청 간격(초)
 
@@ -36,6 +36,7 @@ DELAY = 0.4  # 요청 간격(초)
 # ──────────────────────────────────────────────
 
 def init_db(path=DB_PATH):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")
@@ -281,28 +282,33 @@ def fetch_detail(session, sn):
 def parse_detail(html_text, sn):
     """상세 페이지에서 본문 HTML, 텍스트, 이미지 URL 목록 반환
 
-    실제 HTML 구조:
-    <div class="board-view">
-      <div class="tit-area"><span class="labelset brown">카테고리</span><div class="title">제목</div></div>
-      <div class="info-area">개발유형, 서비스URL, 등록일</div>
-      <div class="description-area">
-        <p class="reset txt">서비스 설명</p>
-        <div class="img-slide-area"><img src="..."></div>
-      </div>
-    </div>
+    전체 HTML 구조 (form#searchVO 내부):
+      div.board-view
+        div.tit-area       : 카테고리 + 제목
+        div.info-area      : 개발유형, 서비스URL, 등록일
+        div.description-area
+          p.title          : "서비스 설명" (섹션 헤더)
+          p.reset.txt      : 설명 본문
+          p.title          : "기능 및 서비스화면" (섹션 헤더)
+          p.reset.txt      : 기능 설명
+          div.img-slide-area : 서비스 화면 이미지들
+      h3.tit               : "활용 데이터"
+      div.data-list.v2     : 활용 API 목록
+      h3.tit               : "기타정보"
+      div.data-list.col-2  : 개발자 유형/소재지
     """
     if not html_text:
         return "", "", []
 
     tree = lh.fromstring(html_text)
 
-    # 1순위: div.board-view (실제 콘텐츠 영역)
+    # form#searchVO가 board-view + 활용 데이터 + 기타정보를 모두 포함
     content = None
     for sel in [
-        '//*[contains(@class,"board-view")]',
+        '//form[@id="searchVO"]',
         '//*[@id="contents"]',
         '//*[contains(@class,"content-layout")]',
-        '//*[@id="content"]',
+        '//*[contains(@class,"board-view")]',
     ]:
         els = tree.xpath(sel)
         if els:
@@ -313,14 +319,17 @@ def parse_detail(html_text, sn):
         body = tree.xpath("//body")
         content = body[0] if body else tree
 
-    # 불필요한 하위 요소 제거 (SNS 공유, 페이지 이동 버튼 등)
+    # 불필요한 하위 요소 제거
     for bad_sel in [
-        './/*[@class="sns-share"]',
-        './/*[@class="page-move"]',
-        './/*[@class="page-title-area"]',
+        './/*[contains(@class,"sns-share")]',
+        './/*[contains(@class,"page-move")]',
+        './/*[contains(@class,"page-title-area")]',
+        './/*[contains(@class,"button-group")]',
+        './/*[@class="location"]',
+        './/*[@class="reset mb20"]',   # "공공데이터를 활용하여..." 반복 안내 문구
+        './/input',
         './/script',
         './/style',
-        './/form',
     ]:
         for bad in content.xpath(bad_sel):
             p = bad.getparent()
@@ -332,7 +341,7 @@ def parse_detail(html_text, sn):
     detail_text = re.sub(r"[ \t]{2,}", " ", detail_text)
     detail_text = re.sub(r"\n{3,}", "\n\n", detail_text)
 
-    # 이미지 URL 수집 (img-slide-area 우선)
+    # 이미지 URL 수집 (img-slide-area 우선, 아이콘/로고 제외)
     images = []
     seen = set()
 
@@ -343,18 +352,14 @@ def parse_detail(html_text, sn):
             src = "https:" + src
         elif src.startswith("/"):
             src = BASE + src
-        # 아이콘/로고/버튼 제외
         if any(x in src.lower() for x in ["blank", "ico_", "icon_", "logo", "btn_", "arrow"]):
             return
         if src not in seen:
             seen.add(src)
             images.append(src)
 
-    # img-slide-area 이미지 우선
     for img in content.xpath('.//*[contains(@class,"img-slide-area")]//img'):
         add_img(img.get("src", ""))
-
-    # 나머지 이미지
     for img in content.xpath(".//img"):
         add_img(img.get("src", ""))
 
@@ -570,8 +575,9 @@ def main():
     parser.add_argument("--probe", action="store_true", help="첫 페이지 HTML 구조 출력 후 종료")
     parser.add_argument("--list-only", action="store_true", help="목록만 수집 (상세/이미지 제외)")
     parser.add_argument("--detail-only", action="store_true", help="미수집 상세만 수집")
+    parser.add_argument("--rescrape", action="store_true", help="기존 상세 데이터 초기화 후 전체 재수집")
     parser.add_argument("--from-page", type=int, default=1, help="시작 페이지 번호")
-    parser.add_argument("--workers", type=int, default=1, help="상세 수집 동시 쓰레드 수")
+    parser.add_argument("--workers", type=int, default=3, help="상세 수집 동시 쓰레드 수 (기본 3)")
     parser.add_argument("--db", default=DB_PATH, help="DB 파일 경로")
     args = parser.parse_args()
 
@@ -586,7 +592,14 @@ def main():
         scrape_lists(conn, sess, probe=True)
         return
 
-    if not args.detail_only:
+    if args.rescrape:
+        print("기존 상세 수집 데이터 초기화 중...")
+        conn.execute("UPDATE cases SET scraped=0, detail_html=NULL, detail_text=NULL")
+        conn.execute("DELETE FROM detail_images")
+        conn.commit()
+        print(f"  완료 — 상세 재수집을 시작합니다")
+
+    if not args.detail_only and not args.rescrape:
         scrape_lists(conn, sess, from_page=args.from_page)
         if not args.list_only:
             scrape_thumbnails(conn, sess)

@@ -9,9 +9,10 @@ import os
 import re
 import json
 import argparse
+from html import unescape
 from flask import Flask, render_template, request, jsonify, Response, abort
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "data.db")
+DB_PATH = os.path.join(os.path.dirname(__file__), "data", "data.db")
 
 app = Flask(__name__)
 
@@ -180,12 +181,31 @@ def api_case(sn):
         d["thumb"] = ""
     del d["thumb_url"]
 
-    # detail_html 정제: 외부 스크립트/스타일 제거
+    # detail_html 정제
     if d["detail_html"]:
         d["detail_html"] = re.sub(r"<script[^>]*>.*?</script>", "", d["detail_html"], flags=re.DOTALL | re.IGNORECASE)
         d["detail_html"] = re.sub(r"<style[^>]*>.*?</style>", "", d["detail_html"], flags=re.DOTALL | re.IGNORECASE)
-        # 외부 링크를 새 탭에서 열기
         d["detail_html"] = re.sub(r'<a\s', '<a target="_blank" rel="noopener" ', d["detail_html"], flags=re.IGNORECASE)
+
+        # fileDownload.do 이미지 URL → 로컬 DB URL로 교체
+        # DB에 없는 이미지(외부 URL)는 숨김 처리하여 alt 텍스트 노출 방지
+        img_rows = db.execute(
+            "SELECT id, url FROM detail_images WHERE sn=?", (sn,)
+        ).fetchall()
+        img_map = {row["url"]: f"/img/detail/{row['id']}" for row in img_rows}
+
+        def replace_img_src(m):
+            raw = m.group(1)
+            full = "https://www.data.go.kr" + unescape(raw) if raw.startswith("/") else unescape(raw)
+            if full in img_map:
+                return f'src="{img_map[full]}"'
+            return 'src="" style="display:none" alt=""'
+
+        d["detail_html"] = re.sub(
+            r'src="((?:/cmm/|https?://www\.data\.go\.kr/cmm/)[^"]*)"',
+            replace_img_src,
+            d["detail_html"],
+        )
 
     return jsonify(d)
 

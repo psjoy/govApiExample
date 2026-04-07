@@ -341,6 +341,160 @@ body {
   color: var(--text);
   word-break: break-word;
 }
+
+/* ── 섹션 헤더: p.title ("서비스 설명", "기능 및 서비스화면") ── */
+.detail-content p.title {
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin: 22px 0 8px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--primary);
+  background: #eff6ff;
+  border-radius: 0 4px 4px 0;
+}
+
+/* ── 섹션 헤더: h3.tit ("활용 데이터", "기타정보") ── */
+.detail-content h3.tit {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+  margin: 28px 0 10px;
+  padding: 8px 14px;
+  background: var(--bg);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+/* ── tit-area: 카테고리 + 서비스명 ── */
+.detail-content .tit-area {
+  margin-bottom: 12px;
+}
+.detail-content .tit-area .title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+/* ── info-area: 개발유형, 서비스URL, 등록일 ── */
+.detail-content .info-area {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 10px 16px;
+  margin: 12px 0 18px;
+}
+.detail-content .info-area > p {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: .85rem;
+}
+.detail-content .info-area > p:last-child { border-bottom: none; }
+.detail-content .info-area strong {
+  min-width: 88px;
+  color: var(--text-muted);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+/* ── description-area 본문 텍스트 ── */
+.detail-content .reset.txt {
+  font-size: .88rem;
+  line-height: 1.8;
+  margin-bottom: 12px;
+  white-space: pre-wrap;
+}
+
+/* ── 이미지 슬라이드 ── */
+.detail-content .img-slide-area {
+  margin: 12px 0 18px;
+}
+.detail-content .img-slide-area .scroll-x {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+}
+.detail-content .img-slide-area span { flex-shrink: 0; }
+.detail-content .img-slide-area img {
+  height: 220px;
+  width: auto;
+  max-width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  cursor: zoom-in;
+  object-fit: cover;
+}
+
+/* ── 활용 데이터 목록 (data-list v2) ── */
+.detail-content .data-list ul { list-style: none; }
+.detail-content .data-list.v2 > ul > li {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  background: var(--surface);
+}
+.detail-content .data-list .tit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.detail-content .data-list .tit a {
+  font-weight: 600;
+  font-size: .88rem;
+  color: var(--primary);
+  text-decoration: none;
+  pointer-events: none; /* javascript:; 링크 비활성화 */
+}
+.detail-content .data-list .txt {
+  font-size: .8rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+/* ── 기타정보 (data-list col-2) ── */
+.detail-content .data-list.col-2 > ul > li {
+  display: flex;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: .85rem;
+  border-bottom: 1px solid var(--border);
+}
+.detail-content .data-list.col-2 > ul > li:last-child { border-bottom: none; }
+.detail-content .data-list.col-2 strong {
+  min-width: 110px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.detail-content .data-list.col-2 {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 10px 16px;
+  margin-bottom: 16px;
+}
+
+/* ── labelset 배지 ── */
+.detail-content .labelset {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: .72rem;
+  font-weight: 600;
+}
+.detail-content .labelset.brown  { background: #fef3c7; color: #92400e; }
+.detail-content .labelset.purple { background: #ede9fe; color: #5b21b6; }
+.detail-content .labelset.bg-gray { background: #f1f5f9; color: #475569; }
+
+/* ── 일반 이미지 ── */
 .detail-content img {
   max-width: 100%;
   height: auto;
@@ -637,31 +791,33 @@ async function openModal(sn) {
     // 본문
     let bodyHtml = '';
 
-    // 상세 이미지
-    if (data.images && data.images.length > 0) {
-      bodyHtml += `<div class="detail-images">
-        ${data.images.map(url =>
-          `<img src="${url}" alt="" loading="lazy" onclick="openLightbox('${url}')">`
-        ).join('')}
-      </div>`;
-    }
-
     if (data.detail_html) {
+      // detail_html에 이미지가 인라인 포함되므로 별도 갤러리 불필요
       bodyHtml += `<div class="detail-content">${data.detail_html}</div>`;
-    } else if (data.detail_text) {
-      bodyHtml += `<div class="detail-text-fallback">${escHtml(data.detail_text)}</div>`;
-    } else if (data.summary) {
-      bodyHtml += `<div class="detail-text-fallback">${escHtml(data.summary)}</div>`;
     } else {
-      bodyHtml += '<p style="color:#718096">상세 내용이 아직 수집되지 않았습니다.<br>scraper.py를 실행하여 상세 정보를 수집하세요.</p>';
+      // 상세 미수집 → 별도 이미지 갤러리 + 텍스트 표시
+      if (data.images && data.images.length > 0) {
+        bodyHtml += `<div class="detail-images">
+          ${data.images.map(url =>
+            `<img src="${url}" alt="" loading="lazy" onclick="openLightbox('${url}')">`
+          ).join('')}
+        </div>`;
+      }
+      if (data.detail_text) {
+        bodyHtml += `<div class="detail-text-fallback">${escHtml(data.detail_text)}</div>`;
+      } else if (data.summary) {
+        bodyHtml += `<div class="detail-text-fallback">${escHtml(data.summary)}</div>`;
+      } else {
+        bodyHtml += '<p style="color:#718096">상세 내용이 아직 수집되지 않았습니다.<br>scraper.py를 실행하여 상세 정보를 수집하세요.</p>';
+      }
     }
 
     modalBody.innerHTML = bodyHtml;
 
-    // 내부 이미지 클릭 → 라이트박스
-    modalBody.querySelectorAll('.detail-content img').forEach(img => {
-      img.style.cursor = 'zoom-in';
-      img.addEventListener('click', () => openLightbox(img.src));
+    // 이미지 클릭 → 라이트박스 (display:none 제외)
+    modalBody.querySelectorAll('img').forEach(img => {
+      if (img.style.display === 'none') return;
+      img.addEventListener('click', () => { if (img.src) openLightbox(img.src); });
     });
 
   } catch (e) {

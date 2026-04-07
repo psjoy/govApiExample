@@ -1,4 +1,5 @@
 # DB (스크래핑 결과 - 용량 크고 재생성 가능)
+data/
 data.db
 data.db-shm
 data.db-wal
