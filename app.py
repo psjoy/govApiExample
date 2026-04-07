@@ -15,24 +15,19 @@ DB_PATH = os.path.join(os.path.dirname(__file__), "data.db")
 
 app = Flask(__name__)
 
+_db = None
+
 
 def get_db():
-    db = getattr(app, "_database", None)
-    if db is None:
-        db = app._database = sqlite3.connect(
+    global _db
+    if _db is None:
+        _db = sqlite3.connect(
             app.config["DB_PATH"], check_same_thread=False
         )
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA journal_mode=WAL")
-    return db
-
-
-@app.teardown_appcontext
-def close_db(exc):
-    db = getattr(app, "_database", None)
-    if db is not None:
-        db.close()
-        app._database = None
+        _db.row_factory = sqlite3.Row
+        _db.execute("PRAGMA journal_mode=WAL")
+        _db.execute("PRAGMA query_only=1")  # 뷰어는 읽기 전용
+    return _db
 
 
 # ──────────────────────────────────────────────
