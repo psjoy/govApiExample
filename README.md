@@ -26,13 +26,13 @@ python scraper.py --list-only
 
 전체 433페이지를 순회하며 제목, 카테고리, 요약, 썸네일 URL을 DB에 저장합니다.
 
-### 2단계 — 상세 + 이미지 수집 (약 30~60분)
+### 2단계 — 상세 + 이미지 수집 (약 20분)
 
 ```bash
-python scraper.py --detail-only --workers 3
+python scraper.py --detail-only
 ```
 
-각 사례의 상세 설명과 서비스 화면 이미지를 다운로드하여 DB에 저장합니다.
+각 사례의 상세 설명, 활용 데이터, 서비스 화면 이미지를 다운로드하여 DB에 저장합니다.
 
 ### 3단계 — 뷰어 실행
 
@@ -53,10 +53,10 @@ python scraper.py [옵션]
   (없음)             전체 수집 (목록 → 썸네일 → 상세 → 인덱스 재빌드)
   --list-only        목록 정보만 수집
   --detail-only      미수집 상세 페이지만 수집 (중단 후 재개 시 사용)
+  --rescrape         상세 데이터 초기화 후 전체 재수집
   --from-page N      N페이지부터 목록 수집 재개
-  --workers N        상세 수집 동시 스레드 수 (기본 1, 최대 3 권장)
+  --workers N        상세 수집 동시 스레드 수 (기본 3)
   --probe            첫 페이지 HTML을 probe.html로 저장하고 파싱 결과 출력
-  --db PATH          DB 파일 경로 (기본: data.db)
 ```
 
 ### 수집 단계별 소요 시간 (참고)
@@ -65,7 +65,6 @@ python scraper.py [옵션]
 |---|---|---|
 | 목록 수집 | 433페이지 × 8건 | 약 4분 |
 | 썸네일 다운로드 | 3,462건 | 약 10분 |
-| 상세 수집 (workers=1) | 3,462건 | 약 60분 |
 | 상세 수집 (workers=3) | 3,462건 | 약 20분 |
 
 > **중단 후 재개**: `--detail-only` 또는 `--from-page N` 으로 이어서 실행 가능합니다.
@@ -80,7 +79,6 @@ python app.py [옵션]
 옵션:
   --host  HOST   바인드 주소 (기본: 127.0.0.1)
   --port  PORT   포트 번호 (기본: 5000)
-  --db    PATH   DB 파일 경로 (기본: data.db)
 ```
 
 ### 뷰어 기능
@@ -91,7 +89,7 @@ python app.py [옵션]
 | 카테고리 필터 | 농축수산, 보건의료 등 분류별 필터 |
 | 정렬 | 최신순 / 오래된순 / 제목순 |
 | 카드 그리드 | 썸네일 + 제목 + 요약 표시 |
-| 상세 모달 | 클릭 시 전체 설명 + 서비스 화면 이미지 |
+| 상세 모달 | 클릭 시 서비스 설명, 활용 데이터, 기타정보 전체 표시 |
 | 이미지 라이트박스 | 이미지 클릭 시 전체화면 확대 |
 | 더 보기 | 24건씩 추가 로드 |
 
@@ -106,7 +104,8 @@ govExample/
 ├── templates/
 │   └── index.html      # 프론트엔드 SPA
 ├── requirements.txt
-├── data.db             # SQLite DB (실행 후 생성)
+├── data/
+│   └── data.db         # SQLite DB (실행 후 생성, git 제외)
 ├── README.md
 ├── 프로그램설명.md
 └── CLAUDE.md           # 개발자용 기술 문서

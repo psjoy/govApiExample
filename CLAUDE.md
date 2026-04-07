@@ -12,7 +12,8 @@ govExample/
 ├── templates/
 │   └── index.html      # 단일 페이지 SPA (검색, 필터, 모달)
 ├── requirements.txt    # requests, lxml, flask
-├── data.db             # SQLite DB (스크래핑 후 생성)
+├── data/
+│   └── data.db         # SQLite DB (스크래핑 후 자동 생성, .gitignore)
 └── static/             # (현재 비어 있음, 필요 시 CSS/JS 분리용)
 ```
 
@@ -69,18 +70,43 @@ govExample/
 ### 상세 페이지
 - URL: `POST https://www.data.go.kr/tcs/puc/selectPublicUseCaseView.do`
 - 파라미터: `prcuseCaseSn=숫자`
-- 핵심 컨테이너: `<div class="board-view">`
-- 이미지: `<div class="img-slide-area">` 안의 `<img>` 태그
+- 핵심 컨테이너: `form#searchVO` (board-view + 활용 데이터 + 기타정보 모두 포함)
+- 구조:
+  ```
+  form#searchVO
+    div.board-view       → 서비스 설명, 기능 및 서비스화면 (p.title), 이미지(img-slide-area)
+    h3.tit               → "활용 데이터"
+    div.data-list.v2     → 활용 API 목록 (li > div.tit + div.txt)
+    h3.tit               → "기타정보"
+    div.data-list.col-2  → 개발자 유형/소재지
+  ```
 
 ## scraper.py 주요 함수
-- `init_db()` — DB 생성 및 스키마/FTS5/트리거 초기화
+- `init_db()` — `data/` 디렉토리 자동 생성 + DB 스키마/FTS5/트리거 초기화
 - `fetch_list_page(sess, page)` — GET으로 목록 페이지 가져오기
 - `parse_list_page(html)` — `<a href="javascript:fn_view(...)">` 탐색으로 8개 항목 파싱
 - `fetch_detail(sess, sn)` — POST로 상세 페이지 가져오기
-- `parse_detail(html, sn)` — `div.board-view` 추출, script/style/form 제거
+- `parse_detail(html, sn)` — `form#searchVO` 추출, 활용 데이터·기타정보 포함
 - `scrape_lists()` — 전체 목록 순회 (재개 지원: `--from-page`)
 - `scrape_thumbnails()` — thumb_data가 NULL인 행 순차 다운로드
-- `scrape_details()` — scraped=0인 행 상세 수집 (멀티스레드 지원)
+- `scrape_details()` — scraped=0인 행 상세 수집 (기본 3스레드 병렬)
+
+## scraper.py CLI 옵션
+| 옵션 | 설명 |
+|---|---|
+| (없음) | 전체 수집 (목록 → 썸네일 → 상세 → 인덱스) |
+| `--list-only` | 목록 정보만 수집 |
+| `--detail-only` | 미수집 상세만 수집 (중단 재개 시) |
+| `--rescrape` | 상세 데이터 초기화 후 전체 재수집 |
+| `--from-page N` | N페이지부터 목록 수집 재개 |
+| `--workers N` | 상세 수집 동시 스레드 수 (기본 3) |
+| `--probe` | 첫 페이지 HTML 구조 확인용 |
+
+## app.py CLI 옵션
+| 옵션 | 설명 |
+|---|---|
+| `--host HOST` | 바인드 주소 (기본 127.0.0.1) |
+| `--port PORT` | 포트 번호 (기본 5000) |
 
 ## app.py API 엔드포인트
 | 경로 | 설명 |
@@ -99,7 +125,8 @@ govExample/
 3. 스크래핑 종료 시 `cases_fts rebuild` 실행 (인덱스 완성)
 
 ## 주의사항
-- `scrape_details` 는 `scraped=0` 인 행만 처리하므로 중단 후 재실행해도 안전
-- `--workers 3` 이상은 서버 차단 가능성 있음, 기본 1 권장
+- `scrape_details`는 `scraped=0`인 행만 처리하므로 중단 후 재실행해도 안전
+- workers 4 이상은 서버 차단 가능성 있음, 기본 3 권장
 - `thumb_data`가 NULL이면 app.py는 `thumb_url`(외부 URL)을 그대로 반환
 - Windows 환경에서 `print()` 한국어 출력 시 CP949 인코딩 오류 발생 가능 (파일 저장으로 우회)
+- `data/data.db`는 .gitignore에 포함 (재생성 가능, 용량 큼)

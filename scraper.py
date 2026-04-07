@@ -578,10 +578,9 @@ def main():
     parser.add_argument("--rescrape", action="store_true", help="기존 상세 데이터 초기화 후 전체 재수집")
     parser.add_argument("--from-page", type=int, default=1, help="시작 페이지 번호")
     parser.add_argument("--workers", type=int, default=3, help="상세 수집 동시 쓰레드 수 (기본 3)")
-    parser.add_argument("--db", default=DB_PATH, help="DB 파일 경로")
     args = parser.parse_args()
 
-    conn = init_db(args.db)
+    conn = init_db()
     sess = make_session()
 
     # 첫 요청으로 쿠키/세션 초기화
